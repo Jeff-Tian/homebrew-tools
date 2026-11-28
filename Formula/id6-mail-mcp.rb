@@ -1,10 +1,10 @@
 class Id6MailMcp < Formula
   desc "Read-only Outlook mail search MCP server for AI agents, via id6"
   homepage "https://github.com/Jeff-Tian/id6-mail-mcp"
-  url "https://api.nuget.org/v3-flatcontainer/jefftian.id6mail.mcp/1.0.0/jefftian.id6mail.mcp.1.0.0.nupkg",
+  url "https://api.nuget.org/v3-flatcontainer/jefftian.id6mail.mcp/1.1.1/jefftian.id6mail.mcp.1.1.1.nupkg",
       using: :nounzip
-  version "1.0.0"
-  sha256 "accf1fe30caaf0b55cf2f6d45227b41e9d4738d1c6957355e26b7740fe3aeda3"
+  version "1.1.1"
+  sha256 "e81c7835adb23f7b40e2a11905fc57e7fe4583131940fe0105f6781442e2a00b"
   license "MIT"
 
   depends_on "dotnet"
