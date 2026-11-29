@@ -22,6 +22,18 @@ class Id6MailMcp < Formula
     assert_path_exists bin/"id6-mail-mcp"
   end
 
+  def caveats
+    <<~EOS
+      This formula ships its own copy of id6-mail-mcp. If you also keep the .NET
+      global tool, update it to match:
+        dotnet tool update -g JeffTian.Id6Mail.Mcp --version #{version}
+      To (re)register the MCP server with your editors:
+        id6-mail-mcp setup --command #{opt_bin}/id6-mail-mcp
+      If the mail tools return login_required:
+        id6-mail-mcp login
+    EOS
+  end
+
   post_install_steps do
     # `run` gives the step a closed stdin, so reattach it to the terminal for the prompt.
     run "/bin/sh",
