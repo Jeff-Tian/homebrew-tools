@@ -87,6 +87,7 @@ Useful information may include:
 * dependencies or integrations with other repositories
 * which repositories commonly need to be considered together
 * useful tags/categories
+* environment/LAN and Wi-Fi topology, router or device admin entry points, and operational gotchas verified on this machine
 * other stable information that would help a future AI agent discover and understand this repository
 
 4. Inspect the existing `~/repos/workspace/AGENTS.md` and `~/repos/workspace/repos.yaml` before modifying them. Follow their existing structure and conventions.
@@ -95,7 +96,7 @@ Useful information may include:
 
 6. Do NOT invent information. Only add information that you can establish from the current repository, the work you just performed, or other repositories that you actually inspected.
 
-7. Do NOT modify the workspace repository merely for the sake of making a change. If there is no useful new workspace-level information, leave it unchanged.
+7. Environment and operations knowledge counts, not only repository metadata. Durable facts learned while working on this machine — LAN/Wi-Fi topology, router or device admin entry points, hardware/tooling quirks — belong in `~/repos/workspace/personal/personal.architecture.md` (company equivalents under `/`). Do NOT report `Workspace metadata: no changes needed` just because the task was not about repository code; first check for such findings. Skip the update only when nothing durable was learned, and say what you checked.
 
 ### Repository relationships
 
