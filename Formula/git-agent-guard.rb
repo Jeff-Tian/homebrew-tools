@@ -5,7 +5,7 @@ class GitAgentGuard < Formula
       branch:   "main",
       revision: "7fa0e8a86820fd2f94a57b4b3594941a46595264",
       using:    :git
-  version "0.2.0"
+  version "0.2.1"
   license "MIT"
   head "https://github.com/Jeff-Tian/homebrew-tools.git", branch: "main"
 
