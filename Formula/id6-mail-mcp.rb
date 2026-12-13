@@ -18,8 +18,11 @@ class Id6MailMcp < Formula
     bin.install_symlink libexec/"id6-mail-mcp"
   end
 
-  test do
-    assert_path_exists bin/"id6-mail-mcp"
+  post_install_steps do
+    # `run` gives the step a closed stdin, so reattach it to the terminal for the prompt.
+    run "/bin/sh",
+        args:         ["-c", "exec {{bin}}/id6-mail-mcp setup --command {{bin}}/id6-mail-mcp < /dev/tty"],
+        must_succeed: false
   end
 
   def caveats
@@ -34,11 +37,7 @@ class Id6MailMcp < Formula
     EOS
   end
 
-  post_install_steps do
-    # `run` gives the step a closed stdin, so reattach it to the terminal for the prompt.
-    run "/bin/sh",
-        args: ["-c", "exec #{HOMEBREW_PREFIX}/opt/id6-mail-mcp/bin/id6-mail-mcp setup " \
-                     "--command #{HOMEBREW_PREFIX}/opt/id6-mail-mcp/bin/id6-mail-mcp < /dev/tty"],
-        must_succeed: false
+  test do
+    assert_path_exists bin/"id6-mail-mcp"
   end
 end
