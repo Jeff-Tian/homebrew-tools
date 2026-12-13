@@ -2,7 +2,7 @@
 # git-agent-guard — install agent-blocking hooks without replacing existing checks
 set -euo pipefail
 
-VERSION="0.2.0"
+VERSION="0.2.2"
 HOOK_BODY='#!/bin/sh
 # Installed by git-agent-guard; shortcut: environment markers are not a security boundary.
 if [ -n "${COPILOT_AGENT_CALLBACK_URL:-}" ]; then

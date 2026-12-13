@@ -7,10 +7,9 @@
 #
 # Updates:
 #   1. Formula/<tool>.rb  version "x.y.z"
-#   2. bucket/<tool>.json  .version, when the Scoop manifest exists
-#
-# The bin/<tool> script gets its version injected at brew install time
-# via inreplace, so it does NOT need manual updates.
+#   2. Formula/<tool>.rb  revision, set to HEAD, which must already contain the source
+#   3. bucket/<tool>.json  .version, when the Scoop manifest exists
+#   4. bin/<tool>  hardcoded VERSION="x.y.z", when the script has one
 
 set -euo pipefail
 
@@ -48,7 +47,23 @@ fi
 
 # Update formula
 sed -i.bak "s/^  version \"[^\"]*\"/  version \"${NEW_VERSION}\"/" "$FORMULA"
+
+# The revision must identify the commit that already holds the source being released.
+if grep -q '^      revision: "[0-9a-f]*"' "$FORMULA"; then
+  REVISION="$(git -C "$ROOT" rev-parse HEAD)"
+  sed -i.bak "s/^      revision: \"[0-9a-f]*\"/      revision: \"${REVISION}\"/" "$FORMULA"
+  echo "✓ Set revision to ${REVISION}"
+fi
+
 rm -f "${FORMULA}.bak"
 echo "✓ Updated $FORMULA"
+
+# Formulas without inreplace install the script as-is, so its VERSION must move too.
+BIN="$ROOT/bin/${TOOL}"
+if grep -q '^VERSION="[0-9]*\.[0-9]*\.[0-9]*"$' "$BIN" 2>/dev/null; then
+  sed -i.bak "s/^VERSION=\"[0-9]*\.[0-9]*\.[0-9]*\"$/VERSION=\"${NEW_VERSION}\"/" "$BIN"
+  rm -f "${BIN}.bak"
+  echo "✓ Updated $BIN"
+fi
 
 echo "✓ Version bumped to $NEW_VERSION"

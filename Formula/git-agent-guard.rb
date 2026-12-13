@@ -3,9 +3,9 @@ class GitAgentGuard < Formula
   homepage "https://github.com/Jeff-Tian/homebrew-tools"
   url "https://github.com/Jeff-Tian/homebrew-tools.git",
       branch:   "main",
-      revision: "7fa0e8a86820fd2f94a57b4b3594941a46595264",
+      revision: "3fbc33be9fb26fa320f3f5db10edd196c2dc6751",
       using:    :git
-  version "0.2.1"
+  version "0.2.2"
   license "MIT"
   head "https://github.com/Jeff-Tian/homebrew-tools.git", branch: "main"
 

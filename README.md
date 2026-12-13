@@ -377,17 +377,17 @@ repository and a mock Copilot CLI; no Copilot login or AI requests are needed.
 
 ## Releasing a new version
 
-1. Commit the source changes first. The formula's `revision` must identify a
-   commit that contains the source to install; do not use `git rev-parse HEAD`
-   before this commit.
-2. Run `./scripts/bump-version.sh <tool-name> [new-version]` to update
-   `Formula/<tool-name>.rb` and, when present, `bucket/<tool-name>.json`.
-   Omit `new-version` for a minor bump (e.g. `0.5.0` → `0.6.0`).
-3. In `Formula/<tool-name>.rb`, set `revision` to the full 40-character SHA
-   from `git rev-parse HEAD`. The bump script does not update this field yet.
-4. Review and commit the version metadata, then push `main`. The auto-release
-   workflow creates the `<tool-name>-v<new-version>` tag and GitHub release;
-   do not create the tag manually.
+1. Commit the source changes first. The bump script records `HEAD` as the
+   formula's `revision`, so that commit must already contain the source.
+2. Run `./scripts/bump-version.sh <tool-name> [new-version]`. It updates
+   `version` and `revision` in `Formula/<tool-name>.rb`, `.version` in
+   `bucket/<tool-name>.json` when present, and a hardcoded `VERSION=` in
+   `bin/<tool-name>` when the formula installs the script as-is (scripts whose
+   formula injects the version with `inreplace` are skipped). Omit
+   `new-version` for a minor bump (e.g. `0.5.0` → `0.6.0`).
+3. Review the diff, then commit the version metadata and push `main`. The
+   auto-release workflow creates the `<tool-name>-v<new-version>` tag and
+   GitHub release; do not create the tag manually.
 
 NuGet-backed formulas such as `id6-mail-mcp` are exempt from the steps above:
 the `bump-nuget-formulas` workflow checks NuGet hourly and updates the formula
