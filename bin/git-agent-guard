@@ -5,6 +5,20 @@ set -euo pipefail
 VERSION="0.2.0"
 HOOK_BODY='#!/bin/sh
 # Installed by git-agent-guard; shortcut: environment markers are not a security boundary.
+if [ -n "${COPILOT_AGENT_CALLBACK_URL:-}" ]; then
+  echo "git-agent-guard: cloud agent session, guard skipped" >&2
+elif [ -z "${GIT_AGENT_GUARD_ALLOW:-}" ] &&
+   { [ -n "${AI_AGENT:-}" ] || [ -n "${COPILOT_AGENT_SESSION_ID:-}" ]; }; then
+  echo "git commit/push blocked: AI agent session. Ask the user to run it in their own terminal, or set GIT_AGENT_GUARD_ALLOW=1 once they explicitly authorize it." >&2
+  exit 1
+fi
+original="$(dirname "$0")/$(basename "$0").git-agent-guard-original"
+if [ -x "$original" ]; then
+  exec "$original" "$@"
+fi
+'
+LEGACY_HOOK_BODY='#!/bin/sh
+# Installed by git-agent-guard; shortcut: environment markers are not a security boundary.
 if [ -n "${AI_AGENT:-}" ] || [ -n "${COPILOT_AGENT_SESSION_ID:-}" ]; then
   echo "git commit/push blocked: AI agent session. Ask the user to run it in their own terminal." >&2
   exit 1
@@ -14,12 +28,14 @@ if [ -x "$original" ]; then
   exec "$original" "$@"
 fi
 '
-GLOBAL_HOOK_BODY="${HOOK_BODY}"'# A global core.hooksPath hides the repository hook; run it as Git would.
+CHAIN_TAIL='# A global core.hooksPath hides the repository hook; run it as Git would.
 repo_hook="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/$(basename "$0")"
 if [ -x "$repo_hook" ] && [ ! "$repo_hook" -ef "$0" ]; then
   exec "$repo_hook" "$@"
 fi
 '
+GLOBAL_HOOK_BODY="${HOOK_BODY}${CHAIN_TAIL}"
+LEGACY_GLOBAL_HOOK_BODY="${LEGACY_HOOK_BODY}${CHAIN_TAIL}"
 
 usage() {
   cat <<'EOF'
@@ -36,8 +52,11 @@ uninstall  Restore the original hooks; refuse to overwrite later edits.
            own pre-commit/pre-push hooks still run. Repositories with a
            local core.hooksPath (e.g. husky) are not covered; use init there.
 
-Agents with AI_AGENT or COPILOT_AGENT_SESSION_ID are blocked.
-Human terminals without those markers are unaffected.
+Agents with AI_AGENT or COPILOT_AGENT_SESSION_ID are blocked unless
+GIT_AGENT_GUARD_ALLOW is set for that single commit or push the user
+explicitly authorized. Cloud sandboxes (COPILOT_AGENT_CALLBACK_URL set)
+have no human terminal, so they pass with a notice. Human terminals
+without those markers are unaffected.
 EOF
 }
 
@@ -75,11 +94,16 @@ warn_local_override() {
   fi
 }
 
-# Selected by --global; repo mode keeps the 0.1.0 body so existing installs stay recognised.
+# Selected by --global; 0.2.0 bodies stay recognised so existing installs upgrade in place.
 BODY=$HOOK_BODY
+LEGACY=$LEGACY_HOOK_BODY
 
 is_installed() {
   [ -f "$1" ] && [ "$(cat "$1")" = "$(printf '%s' "$BODY")" ]
+}
+
+is_legacy_install() {
+  [ -f "$1" ] && [ "$(cat "$1")" = "$(printf '%s' "$LEGACY")" ]
 }
 
 preflight() {
@@ -93,7 +117,7 @@ preflight() {
       echo "Refusing unsupported hook path: $path" >&2
       exit 1
     fi
-    if is_installed "$path"; then continue; fi
+    if is_installed "$path" || is_legacy_install "$path"; then continue; fi
     if [ -e "$backup" ] || { [ "$action" = uninstall ] && [ -e "$path" ]; } ||
        { [ -f "$path" ] && grep -q '^# Installed by git-agent-guard;' "$path"; }; then
       echo "Refusing to overwrite edited hook or existing backup: $path" >&2
@@ -109,7 +133,9 @@ wrap_hooks() {
   for hook in pre-commit pre-push; do
     path="$dir/$hook"
     if is_installed "$path"; then continue; fi
-    if [ -f "$path" ]; then mv "$path" "$path.git-agent-guard-original"; fi
+    if [ -f "$path" ] && ! is_legacy_install "$path"; then
+      mv "$path" "$path.git-agent-guard-original"
+    fi
     printf '%s' "$BODY" > "$path"
     chmod +x "$path"
   done
@@ -121,7 +147,7 @@ unwrap_hooks() {
   for hook in pre-commit pre-push; do
     path="$dir/$hook"
     backup="$path.git-agent-guard-original"
-    if is_installed "$path"; then
+    if is_installed "$path" || is_legacy_install "$path"; then
       rm "$path"
       if [ -f "$backup" ]; then mv "$backup" "$path"; fi
     fi
@@ -153,6 +179,9 @@ check_dir() {
   for hook in pre-commit pre-push; do
     if is_installed "$dir/$hook" && [ -x "$dir/$hook" ]; then
       echo "$hook: installed ($dir)"
+    elif is_legacy_install "$dir/$hook"; then
+      echo "$hook: outdated, rerun init to upgrade ($dir)"
+      status=1
     else
       echo "$hook: missing or modified ($dir)"
       status=1
@@ -191,6 +220,7 @@ global=false
 if [ "$#" = 2 ] && [ "$2" = --global ]; then
   global=true
   BODY=$GLOBAL_HOOK_BODY
+  LEGACY=$LEGACY_GLOBAL_HOOK_BODY
 elif [ "$#" -gt 1 ]; then
   usage >&2; exit 2
 fi

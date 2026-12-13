@@ -12,6 +12,19 @@ expect_blocked() {
   grep -q 'AI agent session' "$sandbox/output"
 }
 
+# The 0.2.0 hook body, still recognised so an upgrade rewrites it in place.
+legacy_hook='#!/bin/sh
+# Installed by git-agent-guard; shortcut: environment markers are not a security boundary.
+if [ -n "${AI_AGENT:-}" ] || [ -n "${COPILOT_AGENT_SESSION_ID:-}" ]; then
+  echo "git commit/push blocked: AI agent session. Ask the user to run it in their own terminal." >&2
+  exit 1
+fi
+original="$(dirname "$0")/$(basename "$0").git-agent-guard-original"
+if [ -x "$original" ]; then
+  exec "$original" "$@"
+fi
+'
+
 mkdir -p "$sandbox/repo"
 cd "$sandbox/repo"
 git init -q
@@ -26,6 +39,16 @@ test -x "$hooks/pre-push" || fail "pre-push not installed"
 if git config --local --get core.hooksPath; then fail "installer changed hooksPath"; fi
 expect_blocked env AI_AGENT=test bash "$hooks/pre-commit"
 expect_blocked env COPILOT_AGENT_SESSION_ID=test bash "$hooks/pre-push"
+
+# An explicit user authorization passes the guard for that command only.
+env AI_AGENT=test GIT_AGENT_GUARD_ALLOW=1 bash "$hooks/pre-commit"
+env COPILOT_AGENT_SESSION_ID=test GIT_AGENT_GUARD_ALLOW=1 bash "$hooks/pre-push"
+expect_blocked env AI_AGENT=test bash "$hooks/pre-commit"
+
+# GitHub cloud agents have no human terminal; they pass with a notice.
+env AI_AGENT=test COPILOT_AGENT_CALLBACK_URL=https://cb.test \
+  bash "$hooks/pre-commit" 2> "$sandbox/output"
+grep -q 'cloud agent session' "$sandbox/output" || fail "cloud session not reported"
 
 # This only simulates a human while calling hook scripts in the test fixture.
 # No commit or push is executed.
@@ -60,6 +83,18 @@ test "$(git config --local core.hooksPath)" = 'custom hooks'
 expect_blocked env AI_AGENT=test bash 'custom hooks/pre-push'
 test ! -e hook-args
 set +e
+printf 'refs/heads/main abc\n' | env AI_AGENT=test GIT_AGENT_GUARD_ALLOW=1 \
+  bash 'custom hooks/pre-push' origin 'remote with spaces'
+status=$?
+set -e
+test "$status" = 7 || fail "authorized agent did not reach the wrapped hook"
+set +e
+printf 'refs/heads/main abc\n' | env COPILOT_AGENT_CALLBACK_URL=https://cb.test \
+  bash 'custom hooks/pre-push' origin 'remote with spaces' 2> /dev/null
+status=$?
+set -e
+test "$status" = 7 || fail "cloud session did not reach the wrapped hook"
+set +e
 printf 'refs/heads/main abc\n' | env -u AI_AGENT -u COPILOT_AGENT_SESSION_ID \
   bash 'custom hooks/pre-push' origin 'remote with spaces'
 status=$?
@@ -88,6 +123,24 @@ bash "$tool" init
 printf '# user edit\n' >> .git/hooks/pre-push
 if bash "$tool" init > "$sandbox/output" 2>&1; then fail "overwrote edited new hook"; fi
 grep -q '# user edit' .git/hooks/pre-push
+
+# A 0.2.0 hook is upgraded in place and keeps its wrapped original.
+mkdir -p "$sandbox/legacy-repo"
+cd "$sandbox/legacy-repo"
+git init -q
+printf '%s' "$legacy_hook" > .git/hooks/pre-commit
+printf '#!/bin/sh\nexit 3\n' > .git/hooks/pre-commit.git-agent-guard-original
+chmod +x .git/hooks/pre-commit.git-agent-guard-original
+if bash "$tool" check > "$sandbox/output" 2>&1; then fail "check passed on an outdated hook"; fi
+grep -q 'outdated' "$sandbox/output" || fail "no outdated hint"
+bash "$tool" init
+grep -q 'GIT_AGENT_GUARD_ALLOW' .git/hooks/pre-commit || fail "legacy hook not upgraded"
+test -e .git/hooks/pre-commit.git-agent-guard-original || fail "upgrade dropped wrapped hook"
+expect_blocked env AI_AGENT=test bash .git/hooks/pre-commit
+bash "$tool" check
+bash "$tool" uninstall
+test "$(cat .git/hooks/pre-commit)" = '#!/bin/sh
+exit 3' || fail "upgrade lost the wrapped hook"
 
 cd "$sandbox"
 if bash "$tool" init > "$sandbox/output" 2>&1; then fail "accepted non-repository"; fi

@@ -276,8 +276,9 @@ not change `core.hooksPath`; with no configuration, Git's own hooks directory
 is used. Existing hooks are moved to sibling `.git-agent-guard-original`
 files and run after the guard, preserving their arguments, stdin and exit
 status. `prepare-commit-msg` (including the DCO hook) is left untouched.
-Repeated installation is safe; uninstall restores the original hooks and
-refuses to overwrite later edits.
+Repeated installation is safe and upgrades hooks from earlier versions in
+place; uninstall restores the original hooks and refuses to overwrite later
+edits.
 
 With git-dco 0.1.1 or newer, `git dco init` and `git agent-guard init` can run
 in either order; repeated installs and uninstalling one leave the other intact.
@@ -288,9 +289,28 @@ repository-local hooks directory, preserving your existing hooks, first.
 
 The guard detects nonempty `AI_AGENT` or `COPILOT_AGENT_SESSION_ID`.
 Human terminals without those markers are unaffected. Agent launchers must
-set a marker; unmarked agents cannot be detected. This is an accident guard,
-not a security boundary: repository agent instructions must also prohibit
-`--no-verify`, clearing markers and modifying hooks to bypass it.
+set a marker; unmarked agents cannot be detected.
+
+When the user explicitly authorizes a commit or a push, the agent passes that
+single command with a nonempty `GIT_AGENT_GUARD_ALLOW`:
+
+```sh
+GIT_AGENT_GUARD_ALLOW=1 git commit -m "message"
+GIT_AGENT_GUARD_ALLOW=1 git push
+```
+
+The variable relaxes nothing else: without it the hooks still block agent
+sessions, and it never modifies installed hooks.
+
+GitHub cloud agents commit and push by design and have no human terminal, so a
+nonempty `COPILOT_AGENT_CALLBACK_URL` (set by the cloud runtime for the session
+that reports back to GitHub) skips the check and prints
+`git-agent-guard: cloud agent session, guard skipped` to stderr. Local Copilot
+sessions do not set that variable and stay guarded.
+
+This is an accident guard, not a security boundary: repository agent
+instructions must also prohibit `--no-verify`, clearing markers, setting
+`GIT_AGENT_GUARD_ALLOW`, and modifying hooks to bypass it.
 
 Installation is per repository/machine and must be repeated after cloning;
 it does not run automatically during `brew install` or `git clone`.
