@@ -23,19 +23,23 @@ if [[ "${1:-}" == "--list" || "${1:-}" == "-l" || $# -eq 0 ]]; then git worktree
 query=$1
 paths=(); heads=(); branches=()
 path=''; head=''; branch_name=''
-while IFS= read -r line; do
-  case "$line" in
-    "worktree "*) path="${line#worktree }" ;;
-    "HEAD "*) head="${line#HEAD }" ;;
-    "branch "*) branch_name="${line#branch refs/heads/}" ;;
+while IFS= read -r -d '' field; do
+  case "$field" in
+    "worktree "*) path="${field#worktree }" ;;
+    "HEAD "*) head="${field#HEAD }" ;;
+    "branch "*) branch_name="${field#branch refs/heads/}" ;;
     "detached") branch_name='' ;;
     "")
-      if [[ -n "$path" ]]; then paths+=("$path"); heads+=("$head"); branches+=("$branch_name"); fi
+      if [[ -n "$path" ]]; then
+        paths+=("$path"); heads+=("$head"); branches+=("$branch_name")
+      fi
       path=''; head=''; branch_name=''
       ;;
   esac
-done < <(git worktree list --porcelain)
-if [[ -n "$path" ]]; then paths+=("$path"); heads+=("$head"); branches+=("$branch_name"); fi
+done < <(git worktree list --porcelain -z)
+if [[ -n "$path" ]]; then
+  paths+=("$path"); heads+=("$head"); branches+=("$branch_name")
+fi
 matches=(); match_tier=''
 collect_matches() {
   local tier=$1 i candidate
