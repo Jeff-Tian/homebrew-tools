@@ -34,6 +34,9 @@ jobs:
       - name: Test DCO and agent guard coexistence
         run: bash tests/git-dco.sh
 
+      - name: Test git-dwt
+        run: bash tests/git-dwt.sh
+
       - name: Test bump-version
         run: bash tests/bump-version.sh
 
@@ -54,14 +57,19 @@ jobs:
           brew tap | grep -q '^jeff-tian/tools$'
 
       - name: brew audit
-        run: brew audit --strict --formula jeff-tian/tools/git-dco
+        run: |
+          brew audit --strict --formula jeff-tian/tools/git-dco
+          brew audit --strict --formula jeff-tian/tools/git-dwt
 
       - name: Install
-        run: brew install --build-from-source --formula jeff-tian/tools/git-dco
+        run: |
+          brew install --build-from-source --formula jeff-tian/tools/git-dco
+          brew install --build-from-source --formula jeff-tian/tools/git-dwt
 
       - name: Verify CLI
         run: |
           git-dco --version
+          git-dwt --version
 
       - name: Trigger auto-release on success
         if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_call'
@@ -93,7 +101,9 @@ jobs:
           test ! -e "$hooks/prepare-commit-msg"
 
       - name: brew test
-        run: brew test jeff-tian/tools/git-dco
+        run: |
+          brew test jeff-tian/tools/git-dco
+          brew test jeff-tian/tools/git-dwt
 
   test-git-auto-commit:
     name: git-auto-commit smoke test (${{ matrix.os }})

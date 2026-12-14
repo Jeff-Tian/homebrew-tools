@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# git-dwt — safely remove an existing Git worktree by branch or commit.
+set -euo pipefail
+
+VERSION="0.1.0"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  git dwt [--force [--force]] <branch|commit|query>
+  git dwt --list
+  git dwt --help
+  git dwt --version
+
+Finds an existing worktree using the same matching order as git-cwt:
+  1. Exact branch name
+  2. Exact HEAD commit
+  3. Branch-name prefix
+  4. Abbreviated HEAD hash (4–64 hexadecimal characters)
+  5. Case-insensitive branch-name substring
+
+Ambiguous matches are rejected and candidates are listed.
+By default, Git refuses to remove a worktree with uncommitted changes.
+Pass --force once to discard those changes, or twice to remove a locked
+worktree. The current worktree and the main worktree are protected by Git.
+EOF
+}
+
+die() { printf 'git-dwt: %s\n' "$*" >&2; exit 1; }
+
+force_count=0
+query=''
+list=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --force|-f) force_count=$((force_count + 1)); shift ;;
+    --list|-l) list=true; shift ;;
+    --help|-h) usage; exit 0 ;;
+    --version|-v) printf 'git-dwt %s\n' "$VERSION"; exit 0 ;;
+    --) shift; break ;;
+    -*) die "unknown option: $1 (see --help)" ;;
+    *)
+      [[ -z "$query" ]] || die "only one worktree query is accepted"
+      query=$1; shift ;;
+  esac
+done
+if [[ $# -gt 0 ]]; then
+  [[ -z "$query" && $# -eq 1 ]] || die "only one worktree query is accepted"
+  query=$1
+fi
+
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not inside a Git worktree"
+if [[ "$list" == true ]]; then
+  [[ -z "$query" && "$force_count" -eq 0 ]] || die "--list cannot be combined with a query or --force"
+  git worktree list
+  exit 0
+fi
+[[ -n "$query" ]] || { usage >&2; exit 2; }
+
+paths=()
+heads=()
+branches=()
+path=''; head=''; branch_name=''
+while IFS= read -r -d '' field; do
+  case "$field" in
+    "worktree "*) path="${field#worktree }" ;;
+    "HEAD "*) head="${field#HEAD }" ;;
+    "branch "*) branch_name="${field#branch refs/heads/}" ;;
+    "detached") branch_name='' ;;
+    "")
+      if [[ -n "$path" ]]; then
+        paths+=("$path"); heads+=("$head"); branches+=("$branch_name")
+      fi
+      path=''; head=''; branch_name=''
+      ;;
+  esac
+done < <(git worktree list --porcelain -z)
+if [[ -n "$path" ]]; then
+  paths+=("$path"); heads+=("$head"); branches+=("$branch_name")
+fi
+
+matches=()
+for i in "${!paths[@]}"; do
+  [[ "${branches[$i]}" == "$query" ]] && matches+=("$i")
+done
+if [[ ${#matches[@]} -eq 0 ]]; then
+  for i in "${!paths[@]}"; do
+    [[ "${heads[$i]}" == "$query" ]] && matches+=("$i")
+  done
+fi
+if [[ ${#matches[@]} -eq 0 ]]; then
+  for i in "${!paths[@]}"; do
+    [[ -n "${branches[$i]}" && "${branches[$i]}" == "$query"* ]] && matches+=("$i")
+  done
+fi
+if [[ ${#matches[@]} -eq 0 && "$query" =~ ^[[:xdigit:]]{4,64}$ ]]; then
+  for i in "${!paths[@]}"; do
+    [[ "${heads[$i]}" == "$query"* ]] && matches+=("$i")
+  done
+fi
+if [[ ${#matches[@]} -eq 0 ]]; then
+  query_lower="$(printf '%s' "$query" | tr '[:upper:]' '[:lower:]')"
+  for i in "${!paths[@]}"; do
+    if [[ -n "${branches[$i]}" ]]; then
+      branch_lower="$(printf '%s' "${branches[$i]}" | tr '[:upper:]' '[:lower:]')"
+      [[ "$branch_lower" == *"$query_lower"* ]] && matches+=("$i")
+    fi
+  done
+fi
+
+if [[ ${#matches[@]} -eq 0 ]]; then
+  die "no worktree matches '$query' (run 'git dwt --list' to see available worktrees)"
+fi
+if [[ ${#matches[@]} -gt 1 ]]; then
+  printf "git-dwt: query '%s' is ambiguous; matching worktrees:\n" "$query" >&2
+  for i in "${matches[@]}"; do
+    printf '  %s  [%s]  %s\n' "${heads[$i]:0:12}" "${branches[$i]:-(detached)}" "${paths[$i]}" >&2
+  done
+  exit 1
+fi
+
+index=${matches[0]}
+target=${paths[$index]}
+branch_display=${branches[$index]:-(detached)}
+printf "git-dwt: removing worktree '%s' [%s]\n" "$target" "$branch_display" >&2
+args=()
+for ((i=0; i<force_count; i++)); do args+=(--force); done
+git worktree remove "${args[@]}" -- "$target"
+printf "git-dwt: removed '%s'\n" "$target"
