@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0",
+  "description": "Find Git worktrees by branch name, commit hash, or fuzzy branch match",
+  "homepage": "https://github.com/Jeff-Tian/homebrew-tools",
+  "license": "MIT",
+  "depends": ["git"],
+  "url": [
+    "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-cwt#/git-cwt",
+    "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-cwt.cmd#/git-cwt.cmd"
+  ],
+  "hash": ["skip", "skip"],
+  "bin": [["git-cwt.cmd", "git-cwt"]],
+  "checkver": {
+    "url": "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-cwt",
+    "regex": "VERSION=\"([0-9.]+)\""
+  },
+  "autoupdate": {
+    "url": [
+      "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-cwt#/git-cwt",
+      "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-cwt.cmd#/git-cwt.cmd"
+    ],
+    "hash": ["skip", "skip"]
+  }
+}

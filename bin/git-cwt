@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# git-cwt — locate an existing Git worktree by branch name or HEAD hash.
+# Prints the matching path; the shell integration performs the actual cd.
+set -euo pipefail
+VERSION="0.1.0"
+usage() {
+  cat <<'EOF'
+Usage: git cwt [branch-or-hash] | git cwt --list | git cwt --help
+Matching order: exact branch, exact HEAD, branch prefix, hash prefix (4–64 hex),
+then case-insensitive substring in branch name.
+Examples: git cwt feature/switch; git cwt 374ac8a; git cwt passkey
+The command prints the selected path. Install the shell integration in README
+to make the current shell change directory.
+EOF
+}
+die() { printf 'git-cwt: %s\n' "$*" >&2; exit 1; }
+if [[ "${1:-}" == "--version" || "${1:-}" == "-V" ]]; then printf 'git-cwt %s\n' "$VERSION"; exit 0; fi
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then usage; exit 0; fi
+command -v git >/dev/null 2>&1 || die "git not found"
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not inside a Git worktree"
+if [[ "${1:-}" == "--list" || "${1:-}" == "-l" || $# -eq 0 ]]; then git worktree list; exit 0; fi
+[[ $# -eq 1 ]] || { usage >&2; exit 2; }
+query=$1
+paths=(); heads=(); branches=()
+path=''; head=''; branch_name=''
+while IFS= read -r line; do
+  case "$line" in
+    "worktree "*) path="${line#worktree }" ;;
+    "HEAD "*) head="${line#HEAD }" ;;
+    "branch "*) branch_name="${line#branch refs/heads/}" ;;
+    "detached") branch_name='' ;;
+    "")
+      if [[ -n "$path" ]]; then paths+=("$path"); heads+=("$head"); branches+=("$branch_name"); fi
+      path=''; head=''; branch_name=''
+      ;;
+  esac
+done < <(git worktree list --porcelain)
+if [[ -n "$path" ]]; then paths+=("$path"); heads+=("$head"); branches+=("$branch_name"); fi
+matches=(); match_tier=''
+collect_matches() {
+  local tier=$1 i candidate
+  matches=()
+  for i in "${!paths[@]}"; do
+    candidate=''
+    case "$tier" in
+      exact-branch) [[ "${branches[$i]}" == "$query" ]] && candidate=yes ;;
+      exact-hash) [[ "${heads[$i]}" == "$query" ]] && candidate=yes ;;
+      branch-prefix) [[ -n "${branches[$i]}" && "${branches[$i]}" == "$query"* ]] && candidate=yes ;;
+      hash-prefix) [[ "${heads[$i]}" == "$query"* ]] && candidate=yes ;;
+      branch-substring)
+        if [[ -n "${branches[$i]}" ]]; then
+          branch_lower="$(printf '%s' "${branches[$i]}" | tr '[:upper:]' '[:lower:]')"
+          query_lower="$(printf '%s' "$query" | tr '[:upper:]' '[:lower:]')"
+          [[ "$branch_lower" == *"$query_lower"* ]] && candidate=yes
+        fi
+        ;;
+    esac
+    [[ -n "$candidate" ]] && matches+=("$i")
+  done
+  if [[ ${#matches[@]} -gt 0 ]]; then match_tier=$tier; return 0; fi
+  return 1
+}
+collect_matches exact-branch ||
+collect_matches exact-hash ||
+collect_matches branch-prefix ||
+{ [[ "$query" =~ ^[[:xdigit:]]{4,64}$ ]] && collect_matches hash-prefix; } ||
+collect_matches branch-substring || true
+[[ ${#matches[@]} -gt 0 ]] || die "no worktree matched '$query'. Try 'git cwt --list'."
+if [[ ${#matches[@]} -gt 1 ]]; then
+  printf "git-cwt: '%s' is ambiguous (%s); matching worktrees:\n" "$query" "$match_tier" >&2
+  for i in "${matches[@]}"; do
+    printf '  %-7s [%-40s] %s\n' "${heads[$i]:0:7}" "${branches[$i]:-detached}" "${paths[$i]}" >&2
+  done
+  exit 1
+fi
+printf '%s\n' "${paths[${matches[0]}]}"

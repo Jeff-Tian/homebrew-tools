@@ -67,7 +67,7 @@ bucket:
 
 ```powershell
 scoop bucket add jeff-tian-tools https://github.com/Jeff-Tian/homebrew-tools
-scoop install git-auto-commit git-dco
+scoop install git-auto-commit git-dco git-cwt
 ```
 
 If `scoop bucket add` rewrites the URL through an old mirror or proxy such as
@@ -205,6 +205,46 @@ Environment overrides:
 | `AI_MODEL` | `auto` (copilot)<br>`llama-3.3-70b` (brickverse) | Model name for `git auto-commit`; `--model` takes precedence. |
 | `GIT_AUTO_COMMIT_MAX_DIFF` | `12000` | Truncate the staged diff at N chars before sending. |
 | `BRICKVERSE_HOST` | `https://pub.brickverse.net` | (brickverse backend only) Override the model-proxy origin |
+
+
+### `git-cwt`
+
+Find an existing worktree by branch name, commit hash, or a fuzzy branch-name
+match. Exact matches take priority; ambiguous fuzzy matches list all
+candidates and fail rather than choosing an arbitrary directory.
+
+```sh
+# Print the matching worktree path
+git cwt feature/switch
+git cwt 374ac8a
+git cwt passkey
+
+# List worktrees
+git cwt --list
+```
+
+Git external subcommands run in a child process and cannot change the parent
+shell's working directory. To jump there, add this function to `~/.zshrc`
+(or your shell's equivalent):
+
+```sh
+cwt() {
+  local target
+  target="$(command git cwt "$@")" || return $?
+  if [[ -d "$target" ]]; then
+    cd -- "$target"
+  else
+    printf 'cwt: invalid worktree path: %s\n' "$target" >&2
+    return 1
+  fi
+}
+```
+
+Then use `cwt feature/switch`, `cwt 374ac8a`, or `cwt passkey` to change
+the current shell directory. Matching order is exact branch, exact HEAD,
+branch prefix, abbreviated HEAD hash (4+ hexadecimal characters), then
+case-insensitive branch-name substring. If a fuzzy query matches multiple
+worktrees, the command prints candidates and exits with an error.
 
 ### `git-dco`
 
