@@ -67,7 +67,7 @@ bucket:
 
 ```powershell
 scoop bucket add jeff-tian-tools https://github.com/Jeff-Tian/homebrew-tools
-scoop install git-auto-commit git-dco
+scoop install git-auto-commit git-dco git-dwt
 ```
 
 If `scoop bucket add` rewrites the URL through an old mirror or proxy such as
@@ -227,6 +227,7 @@ git dco check
 
 # Remove per-repo
 git dco uninstall
+git dwt --help
 ```
 
 #### What `git dco init` does
@@ -254,6 +255,27 @@ brew install --HEAD --build-from-source ./Formula/git-dco.rb
 brew tap jeff-tian/tools "$(pwd)"
 brew install --HEAD jeff-tian/tools/git-dco
 ```
+
+### `git-dwt`
+
+Remove an existing Git worktree by branch name, commit hash, or fuzzy branch
+name. Matching follows the same order as `git-cwt`: exact branch, exact HEAD,
+branch prefix, abbreviated HEAD hash, then case-insensitive branch substring.
+Ambiguous matches are rejected and candidates are shown.
+
+```sh
+brew install jeff-tian/tools/git-dwt
+
+git dwt feature/old-branch
+git dwt 374ac8a
+git dwt passkey
+git dwt --list
+```
+
+By default, Git refuses to remove a worktree with uncommitted changes. Use
+`--force` once to discard uncommitted changes; repeat it (`--force --force`)
+only when you also intend to remove a locked worktree. Git itself protects the
+current worktree and the main worktree. The command never deletes the branch.
 
 ### `git-agent-guard`
 

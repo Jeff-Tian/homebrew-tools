@@ -1,0 +1,37 @@
+{
+  "version": "0.1.0",
+  "description": "Safely remove Git worktrees by branch name or commit hash",
+  "homepage": "https://github.com/Jeff-Tian/homebrew-tools",
+  "license": "MIT",
+  "depends": [
+    "git"
+  ],
+  "url": [
+    "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-dwt#/git-dwt",
+    "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-dwt.cmd#/git-dwt.cmd"
+  ],
+  "hash": [
+    "skip",
+    "skip"
+  ],
+  "bin": [
+    [
+      "git-dwt.cmd",
+      "git-dwt"
+    ]
+  ],
+  "checkver": {
+    "url": "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-dwt",
+    "regex": "VERSION=\"([0-9.]+)\""
+  },
+  "autoupdate": {
+    "url": [
+      "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-dwt#/git-dwt",
+      "https://raw.githubusercontent.com/Jeff-Tian/homebrew-tools/main/bin/git-dwt.cmd#/git-dwt.cmd"
+    ],
+    "hash": [
+      "skip",
+      "skip"
+    ]
+  }
+}

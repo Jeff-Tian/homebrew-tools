@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tool: [git-auto-commit, git-dco, git-agent-guard]
+        tool: [git-auto-commit, git-dco, git-agent-guard, git-dwt]
     steps:
       - name: Checkout
         uses: actions/checkout@v4

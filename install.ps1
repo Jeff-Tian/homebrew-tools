@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = $PSScriptRoot
 $sourceBin = Join-Path $repoRoot 'bin'
-$tools = @('git-auto-commit', 'git-auto-commit.cmd', 'git-auto-commit-ai.rb', 'git-dco', 'git-dco.cmd')
+$tools = @('git-auto-commit', 'git-auto-commit.cmd', 'git-auto-commit-ai.rb', 'git-dco', 'git-dco.cmd', 'git-dwt', 'git-dwt.cmd')
 
 function Test-CommandAvailable {
     param([Parameter(Mandatory = $true)][string] $Name)
@@ -99,7 +99,8 @@ if (-not $NoPathUpdate) {
     Add-InstallDirToUserPath $InstallDir
 }
 
-Write-Host "Installed git-auto-commit and git-dco to: $InstallDir"
+Write-Host "Installed git-auto-commit, git-dco, and git-dwt to: $InstallDir"
 Write-Host 'Open a new terminal, then run:'
 Write-Host '  git auto-commit --version'
 Write-Host '  git dco --version'
+Write-Host '  git dwt --help'
